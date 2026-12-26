@@ -32,7 +32,12 @@
     status = "disabled";
 };
 
-/* Touch panel: swipe up = brighter (F24), swipe down = dimmer (F23) */
+/*
+ * Touch panel. The screen is turned 90 degrees left, so the chip's directions differ:
+ *   swipe up    (chip: right) = volume up      swipe left  (chip: up)   = previous track
+ *   swipe down  (chip: left)  = volume down    swipe right (chip: down) = next track
+ *   tap = play/pause                           long press = screen on/off (F22)
+ */
 &i2c1 {
     status = "okay";
 
@@ -44,28 +49,45 @@
     };
 };
 
-/ {
-    macros {
-        /* The driver only sends "release", so tap the key on release */
-        lcd_up: lcd_up {
-            compatible = "zmk,behavior-macro";
-            #binding-cells = <0>;
-            bindings = <&macro_pause_for_release>, <&macro_tap &kp F24>;
-        };
-
-        lcd_down: lcd_down {
-            compatible = "zmk,behavior-macro";
-            #binding-cells = <0>;
-            bindings = <&macro_pause_for_release>, <&macro_tap &kp F23>;
-        };
+/* The driver only sends "release", so each macro acts on release */
+#define TOUCH_MACRO(name, ...)                                          \
+    name: name {                                                        \
+        compatible = "zmk,behavior-macro";                              \
+        #binding-cells = <0>;                                           \
+        wait-ms = <10>;                                                 \
+        tap-ms = <10>;                                                  \
+        bindings = <&macro_pause_for_release>, <&macro_tap __VA_ARGS__>; \
     };
 
-    touch_swipe: touch_swipe {
+/ {
+    macros {
+        /* Windows moves 2% per key, so one swipe is 10% */
+        TOUCH_MACRO(touch_vol_up, &kp C_VOL_UP &kp C_VOL_UP &kp C_VOL_UP &kp C_VOL_UP &kp C_VOL_UP)
+        TOUCH_MACRO(touch_vol_dn, &kp C_VOL_DN &kp C_VOL_DN &kp C_VOL_DN &kp C_VOL_DN &kp C_VOL_DN)
+        TOUCH_MACRO(touch_prev, &kp C_PREV)
+        TOUCH_MACRO(touch_next, &kp C_NEXT)
+        TOUCH_MACRO(touch_play, &kp C_PP)
+        TOUCH_MACRO(touch_screen, &kp F22)
+    };
+
+    /* One action per touch; code in module/src/touch_once.c */
+    touch_once: touch_once {
+        compatible = "zmk,input-processor-touch-once";
+        #input-processor-cells = <0>;
+    };
+
+    touch_gestures: touch_gestures {
         compatible = "zmk,input-processor-behaviors";
         #input-processor-cells = <0>;
         type = <INPUT_EV_DEVICE>;
-        codes = <CST816S_GESTURE_CODE_SWIPE_UP CST816S_GESTURE_CODE_SWIPE_DOWN>;
-        bindings = <&lcd_up>, <&lcd_down>;
+        codes = <CST816S_GESTURE_CODE_SWIPE_RIGHT
+                 CST816S_GESTURE_CODE_SWIPE_LEFT
+                 CST816S_GESTURE_CODE_SWIPE_UP
+                 CST816S_GESTURE_CODE_SWIPE_DOWN
+                 CST816S_GESTURE_CODE_SINGLE_CLICK
+                 CST816S_GESTURE_CODE_LONG_PRESS>;
+        bindings = <&touch_vol_up>, <&touch_vol_dn>, <&touch_prev>,
+                   <&touch_next>, <&touch_play>, <&touch_screen>;
     };
 
     /* Stops touches from left-clicking on the PC */
@@ -79,6 +101,6 @@
     touch_listener {
         compatible = "zmk,input-listener";
         device = <&touch>;
-        input-processors = <&touch_swipe &touch_no_click>;
+        input-processors = <&touch_once &touch_gestures &touch_no_click>;
     };
 };

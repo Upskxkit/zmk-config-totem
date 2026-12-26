@@ -1,0 +1,4 @@
+config TOTEM_TOUCH_ONCE
+    bool "Allow one gesture per touch"
+    default y
+    depends on DT_HAS_ZMK_INPUT_PROCESSOR_TOUCH_ONCE_ENABLED

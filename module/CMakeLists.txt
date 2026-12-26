@@ -1,0 +1,5 @@
+if(CONFIG_TOTEM_TOUCH_ONCE)
+  zephyr_library()
+  zephyr_library_sources(src/touch_once.c)
+  zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
+endif()

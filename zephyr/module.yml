@@ -1,0 +1,6 @@
+name: totem-touch
+build:
+  cmake: module
+  kconfig: module/Kconfig
+  settings:
+    dts_root: module
