@@ -4,6 +4,9 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include <dt-bindings/zmk/keys.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+#include <zephyr/dt-bindings/input/cst816s-gesture-codes.h>
 #include "totem.dtsi"
 
 / {
@@ -27,4 +30,55 @@
 /* Frees D0-D3 for the display and touch */
 &kscan0 {
     status = "disabled";
+};
+
+/* Touch panel: swipe up = brighter (F24), swipe down = dimmer (F23) */
+&i2c1 {
+    status = "okay";
+
+    touch: touch@15 {
+        compatible = "hynitron,cst816s";
+        reg = <0x15>;
+        irq-gpios = <&xiao_d 2 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+        rst-gpios = <&xiao_d 1 GPIO_ACTIVE_LOW>;
+    };
+};
+
+/ {
+    macros {
+        /* The driver only sends "release", so tap the key on release */
+        lcd_up: lcd_up {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&macro_pause_for_release>, <&macro_tap &kp F24>;
+        };
+
+        lcd_down: lcd_down {
+            compatible = "zmk,behavior-macro";
+            #binding-cells = <0>;
+            bindings = <&macro_pause_for_release>, <&macro_tap &kp F23>;
+        };
+    };
+
+    touch_swipe: touch_swipe {
+        compatible = "zmk,input-processor-behaviors";
+        #input-processor-cells = <0>;
+        type = <INPUT_EV_DEVICE>;
+        codes = <CST816S_GESTURE_CODE_SWIPE_UP CST816S_GESTURE_CODE_SWIPE_DOWN>;
+        bindings = <&lcd_up>, <&lcd_down>;
+    };
+
+    /* Stops touches from left-clicking on the PC */
+    touch_no_click: touch_no_click {
+        compatible = "zmk,input-processor-behaviors";
+        #input-processor-cells = <0>;
+        codes = <INPUT_BTN_TOUCH>;
+        bindings = <&none>;
+    };
+
+    touch_listener {
+        compatible = "zmk,input-listener";
+        device = <&touch>;
+        input-processors = <&touch_swipe &touch_no_click>;
+    };
 };

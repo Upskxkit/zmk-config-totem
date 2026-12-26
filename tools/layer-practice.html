@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TOTEM layer practice</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#edf0ef,#111716);--panel:light-dark(#fafbfa,#18201f);--ink:light-dark(#15211e,#e3ebe8);
+--soft:light-dark(#566661,#93a5a0);--line:light-dark(#cfd7d4,#2d3936);--cap:light-dark(#fff,#222c2a);
+--good:light-dark(#1d8a4e,#4cc584);--bad:light-dark(#c62f2f,#f0706a);
+--c-base:var(--ink);--c-num:light-dark(#a84c05,#f2a552);--c-sym:light-dark(#6a3cc2,#b9a0f7);--c-nav:light-dark(#0a679d,#66baeb);
+--mono:"Cascadia Code",Consolas,ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+button,select,textarea{font:inherit;color:inherit}
+button{background:none;border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--c-nav);outline-offset:2px}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row small{opacity:.75;margin-left:5px;font-variant-numeric:tabular-nums}
+main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);min-height:calc(100vh - 64px)}
+section{padding:20px;display:flex;flex-direction:column;gap:16px}
+#left{background:var(--panel);border-right:1px solid var(--line)}
+#type{position:relative;font-variant-ligatures:none!important;font:23px/1.85 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;padding:12px 14px;border:1px solid var(--line);border-radius:8px;min-height:230px;cursor:text}
+#type:focus{outline:2px solid var(--ink);outline-offset:-1px}
+#type.off #txt{opacity:.35}
+#pause{display:none;position:absolute;inset:0;place-items:center;font:600 16px "Segoe UI",system-ui,sans-serif}
+#type.off #pause{display:grid}
+#txt span{border-radius:3px;padding:2px 0}
+.L-num{color:var(--c-num)}.L-sym{color:var(--c-sym)}.L-nav{color:var(--c-nav)}
+#txt .chip{display:inline-block;font-size:16px;line-height:1.4;padding:3px 9px;margin:0 8px 6px 0;border:1px solid var(--line);border-radius:6px}
+#txt .done{color:var(--soft);opacity:.55}
+#txt .miss{text-decoration:underline wavy var(--bad) 1.5px;text-underline-offset:5px;opacity:.85}
+#txt .now{background:var(--ink);color:var(--bg)}
+#txt .now.L-num{background:var(--c-num)}#txt .now.L-sym{background:var(--c-sym)}#txt .now.L-nav{background:var(--c-nav)}
+#msg{min-height:3em;margin:0}
+#msg.bad{color:var(--bad)}
+dl{display:flex;flex-wrap:wrap;gap:8px 32px;margin:0}
+dt{color:var(--soft);font-size:13px}dd{margin:0;font-size:25px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
+#weak{color:var(--soft)}#weak b{font-family:var(--mono);color:var(--ink);margin-right:3px}#weak span{margin-right:14px;white-space:nowrap}
+#own{display:none}#own textarea{font-variant-ligatures:none!important;width:100%;height:110px;font:14px/1.5 var(--mono);background:var(--cap);border:1px solid var(--line);border-radius:6px;padding:8px}
+#own.show{display:block}
+#how{font-size:21px;line-height:1.35;margin:0;min-height:2.7em}
+#how b{font-weight:700}
+svg{width:100%;height:auto;display:block}
+.k rect{fill:var(--cap);stroke:var(--line);stroke-width:2}
+.k text{fill:var(--ink);text-anchor:middle;dominant-baseline:central;font-family:"Segoe UI",system-ui,sans-serif}
+.k .s{fill:var(--soft);font-size:18px}
+.k.empty rect{fill:none;stroke-dasharray:6 6}
+.k.hold rect{fill:none;stroke:var(--lc);stroke-width:7}
+.k.hold text{fill:var(--lc);font-weight:700}
+.k.tgt rect{fill:var(--lc);stroke:var(--lc)}
+.k.tgt text{fill:var(--bg);font-weight:700}
+.k.down rect{stroke:var(--good);stroke-width:7}
+.k.ok rect{fill:var(--good);stroke:var(--good)}.k.no rect{fill:var(--bad);stroke:var(--bad)}
+.k.ok text,.k.no text{fill:var(--bg)}
+.blind .k text{visibility:hidden}.blind .k.tgt rect,.blind .k.hold rect{fill:var(--cap);stroke:var(--line);stroke-width:2}
+.note{color:var(--soft);font-size:13px;margin:0;max-width:75ch}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr)}#left{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TOTEM layer practice</h1>
+  <div class="row" id="lessons" role="group" aria-label="Lesson"></div>
+</header>
+<main>
+  <section id="left">
+    <div id="own"><textarea id="ownText" aria-label="Your own text" placeholder="Paste text or code to practise"></textarea><button id="ownGo">Practise this text</button></div>
+    <div id="type" tabindex="0" role="textbox" aria-label="Typing area. Press Escape to leave."><div id="txt"></div><div id="pause">Click here to type</div></div>
+    <p id="msg" aria-live="polite"></p>
+    <dl><div><dt>Speed</dt><dd id="wpm">–</dd></div><div><dt>Right first time</dt><dd id="acc">–</dd></div><div><dt>Done</dt><dd id="prog">–</dd></div></dl>
+    <div id="weak"></div>
+    <div class="row"><button id="next">New text</button><button id="reset">Clear saved progress</button></div>
+  </section>
+  <section id="right">
+    <div class="row" id="tabs" role="group" aria-label="Layer shown"></div>
+    <p id="how"></p>
+    <svg id="kb" viewBox="-12 -12 1530 580" role="img" aria-label="TOTEM keyboard, current layer"></svg>
+    <div class="row"><button id="blind" aria-pressed="false">Hide keys</button><span class="note">Keys come back after a mistake.</span></div>
+    <p class="note">The browser can't see a thumb hold until the next key arrives. The layer shown is the one the next character needs; lit keys are worked out from what your PC received. Needs the US keyboard layout in Windows.</p>
+  </section>
+</main>
+
+<!-- Changed the layout? Replace everything between these script tags with the new config/totem.keymap. -->
+<script type="text/plain" id="keymap">
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/pointing.h>
+
+// Layers: 0 Base, 1 Game, 2 Nav, 3 Num, 4 Sym, 5 Fun, 6 Mouse, 7 Sys
+//
+// Thumbs (tap / hold):
+//   Esc / Sys   Space / Nav   Tab / Mouse  |  Enter / Sym   Backspace / Num   Delete / Fun
+//
+// Key positions:
+//         0  1  2  3  4  |  5  6  7  8  9
+//        10 11 12 13 14  | 15 16 17 18 19
+//     20 21 22 23 24 25  | 26 27 28 29 30 31
+//              32 33 34  | 35 36 37
+
+&lt {
+    flavor = "balanced";
+    tapping-term-ms = <200>;
+    quick-tap-ms = <175>;
+};
+
+/ {
+    behaviors {
+        // Home-row mods: hold only triggers with the opposite hand or a thumb
+        hml: home_row_mod_left {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <280>;
+            quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+            bindings = <&kp>, <&kp>;
+            hold-trigger-key-positions = <5 6 7 8 9 15 16 17 18 19 26 27 28 29 30 31 32 33 34 35 36 37>;
+            hold-trigger-on-release;
+        };
+
+        hmr: home_row_mod_right {
+            compatible = "zmk,behavior-hold-tap";
+            #binding-cells = <2>;
+            flavor = "balanced";
+            tapping-term-ms = <280>;
+            quick-tap-ms = <175>;
+            require-prior-idle-ms = <150>;
+            bindings = <&kp>, <&kp>;
+            hold-trigger-key-positions = <0 1 2 3 4 10 11 12 13 14 20 21 22 23 24 25 32 33 34 35 36 37>;
+            hold-trigger-on-release;
+        };
+    };
+
+    combos { compatible = "zmk,combos"; };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        Base {
+            display-name = "Base";
+            bindings = <
+            &kp Q        &kp W        &kp E         &kp R         &kp T        &kp Y      &kp U         &kp I         &kp O        &kp P
+            &hml LGUI A  &hml LALT S  &hml LCTRL D  &hml LSHFT F  &kp G        &kp H      &hmr RSHFT J  &hmr RCTRL K  &hmr LALT L  &hmr RGUI SEMI
+&caps_word  &kp Z        &kp X        &kp C         &kp V         &kp B        &kp N      &kp M         &kp COMMA     &kp DOT      &kp FSLH       &kp SQT
+                                      &lt 7 ESC     &lt 2 SPACE   &lt 6 TAB    &lt 4 RET  &lt 3 BSPC    &lt 5 DEL
+            >;
+        };
+
+        // Toggle: hold Esc + G
+        Game {
+            display-name = "Game";
+            bindings = <
+            &kp Q  &kp W  &kp E      &kp R      &kp T      &trans  &trans  &trans  &trans  &trans
+            &kp A  &kp S  &kp D      &kp F      &kp G      &trans  &trans  &trans  &trans  &trans
+&kp LSHFT   &kp Z  &kp X  &kp C      &kp V      &kp B      &trans  &trans  &trans  &trans  &trans  &trans
+                          &lt 7 ESC  &kp SPACE  &kp TAB    &trans  &trans  &trans
+            >;
+        };
+
+        // Hold Space
+        Nav {
+            display-name = "Nav";
+            bindings = <
+            &none     &none     &none      &none      &none    &kp PG_UP  &kp HOME   &kp UP     &kp END    &kp INS
+            &kp LGUI  &kp LALT  &kp LCTRL  &kp LSHFT  &none    &kp PG_DN  &kp LEFT   &kp DOWN   &kp RIGHT  &kp CAPS
+&none       &none     &none     &none      &none      &none    &kp LC(Z)  &kp LC(X)  &kp LC(C)  &kp LC(V)  &kp LC(Y)  &none
+                                &none      &trans     &none    &kp RET    &kp BSPC   &kp DEL
+            >;
+        };
+
+        // Hold Backspace
+        Num {
+            display-name = "Num";
+            bindings = <
+            &kp FSLH   &kp N7  &kp N8   &kp N9  &kp STAR     &none  &none      &none      &none     &none
+            &kp MINUS  &kp N4  &kp N5   &kp N6  &kp PLUS     &none  &kp RSHFT  &kp RCTRL  &kp LALT  &kp RGUI
+&none       &kp COMMA  &kp N1  &kp N2   &kp N3  &kp EQUAL    &none  &none      &none      &none     &none     &none
+                               &kp DOT  &kp N0  &kp SPACE    &none  &trans     &none
+            >;
+        };
+
+        // Hold Enter
+        Sym {
+            display-name = "Sym";
+            bindings = <
+            &kp EXCL  &kp AT     &kp HASH   &kp DLLR   &kp PRCNT    &kp CARET  &kp AMPS  &kp STAR  &kp GRAVE  &kp TILDE
+            &kp PIPE  &kp UNDER  &kp MINUS  &kp EQUAL  &kp PLUS     &kp BSLH   &kp LPAR  &kp RPAR  &kp COLON  &kp DQT
+&none       &none     &none      &kp LT     &kp GT     &kp QMARK    &none      &kp LBKT  &kp RBKT  &kp LBRC   &kp RBRC   &none
+                                 &kp ESC    &kp SPACE  &kp TAB      &trans     &none     &none
+            >;
+        };
+
+        // Hold Delete
+        Fun {
+            display-name = "Fun";
+            bindings = <
+            &kp F12  &kp F7  &kp F8   &kp F9     &kp PSCRN          &none  &none      &none      &none     &none
+            &kp F11  &kp F4  &kp F5   &kp F6     &kp SLCK           &none  &kp RSHFT  &kp RCTRL  &kp LALT  &kp RGUI
+&none       &kp F10  &kp F1  &kp F2   &kp F3     &kp PAUSE_BREAK    &none  &none      &none      &none     &none     &none
+                             &kp ESC  &kp SPACE  &kp TAB            &none  &none      &trans
+            >;
+        };
+
+        // Hold Tab
+        Mouse {
+            display-name = "Mouse";
+            bindings = <
+            &none     &none     &none      &none      &none     &msc SCRL_UP    &msc SCRL_LEFT  &mmv MOVE_UP    &msc SCRL_RIGHT  &mkp MB5
+            &kp LGUI  &kp LALT  &kp LCTRL  &kp LSHFT  &none     &msc SCRL_DOWN  &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_RIGHT  &mkp MB4
+&none       &none     &none     &none      &none      &none     &none           &none           &none           &none            &none     &none
+                                &none      &none      &trans    &mkp LCLK       &mkp RCLK       &mkp MCLK
+            >;
+        };
+
+        // Hold Esc. F22 = screen on/off, F23 = dimmer, F24 = brighter.
+        // Outer pinky keys put that half into bootloader mode.
+        Sys {
+            display-name = "Sys";
+            bindings = <
+            &studio_unlock  &kp F22  &kp F23  &kp F24  &none     &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4
+            &none           &none    &none    &none    &tog 1    &kp C_MUTE    &kp C_PREV    &kp C_VOL_DN  &kp C_VOL_UP  &kp C_NEXT
+&bootloader &none           &none    &none    &none    &none     &out OUT_TOG  &kp C_BRI_DN  &kp C_BRI_UP  &none         &bt BT_CLR    &bootloader
+                                     &trans   &none    &none     &kp C_PP      &none         &none
+            >;
+        };
+    };
+};
+</script>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+
+/* ---------- Read the keymap ---------- */
+const K={SPACE:['Space',' '],TAB:['Tab','Tab'],ESC:['Esc','Escape'],RET:['Enter','Enter'],BSPC:['Bksp','Backspace'],DEL:['Del','Delete'],
+SEMI:';',COMMA:',',DOT:'.',FSLH:'/',SQT:"'",DQT:'"',MINUS:'-',PLUS:'+',EQUAL:'=',STAR:'*',EXCL:'!',AT:'@',HASH:'#',DLLR:'$',PRCNT:'%',CARET:'^',AMPS:'&',
+GRAVE:'`',TILDE:'~',PIPE:'|',UNDER:'_',BSLH:'\\',LPAR:'(',RPAR:')',COLON:':',LT:'<',GT:'>',QMARK:'?',LBKT:'[',RBKT:']',LBRC:'{',RBRC:'}',
+UP:['↑','ArrowUp'],DOWN:['↓','ArrowDown'],LEFT:['←','ArrowLeft'],RIGHT:['→','ArrowRight'],HOME:['Home','Home'],END:['End','End'],
+PG_UP:['PgUp','PageUp'],PG_DN:['PgDn','PageDown'],INS:['Ins','Insert'],CAPS:['Caps'],PSCRN:['PrtSc'],SLCK:['ScrLk'],PAUSE_BREAK:['Pause'],
+C_MUTE:['Mute'],C_PREV:['Prev'],C_NEXT:['Next'],C_VOL_DN:['Vol −'],C_VOL_UP:['Vol +'],C_PP:['Play'],C_BRI_DN:['PC dim'],C_BRI_UP:['PC bright'],
+F22:['LCD on/off'],F23:['LCD −'],F24:['LCD +']};
+const MOD={LGUI:'Gui',RGUI:'Gui',LALT:'Alt',RALT:'Alt',LCTRL:'Ctrl',RCTRL:'Ctrl',LSHFT:'Shift',RSHFT:'Shift'};
+const CUT={Z:'Undo',X:'Cut',C:'Copy',V:'Paste',Y:'Redo'};
+const FIXED={caps_word:'Caps Word',bootloader:'Boot',studio_unlock:'Studio',tog:'Game',out:'USB/BT'};
+const POINT={LCLK:'Click',RCLK:'R click',MCLK:'M click',MB4:'Back',MB5:'Fwd',SCRL_UP:'Scr ↑',SCRL_DOWN:'Scr ↓',SCRL_LEFT:'Scr ←',SCRL_RIGHT:'Scr →',MOVE_UP:'Ptr ↑',MOVE_DOWN:'Ptr ↓',MOVE_LEFT:'Ptr ←',MOVE_RIGHT:'Ptr →'};
+function kp(n){
+  let m;
+  if(MOD[n])return{label:MOD[n],mod:MOD[n]};
+  if(m=n.match(/^LC\((\w)\)$/))return{label:CUT[m[1]]||'Ctrl+'+m[1],id:'C-'+m[1].toLowerCase()};
+  if(/^[A-Z]$/.test(n))return{label:n,id:n.toLowerCase()};
+  if(m=n.match(/^N(?:UMBER_)?(\d)$/))return{label:m[1],id:m[1]};
+  const v=K[n];
+  if(typeof v==='string')return{label:v,id:v};
+  return v?{label:v[0],id:v[1]}:{label:n};
+}
+function bind(s){
+  const [b,...a]=s.trim().split(/\s+/);
+  if(b==='trans')return{label:'',empty:1};
+  if(b==='none')return{label:'',empty:1};
+  if(b==='kp')return kp(a[0]);
+  if(b==='hml'||b==='hmr')return{...kp(a[1]),mod:MOD[a[0]],sub:MOD[a[0]]};
+  if(b==='lt')return{...kp(a[1]),layer:+a[0]};
+  if(b==='bt')return{label:a[0]==='BT_SEL'?'BT '+(+a[1]+1):'BT clear'};
+  return{label:POINT[a[0]]||FIXED[b]||b};
+}
+const LAYERS=[...$('keymap').textContent.replace(/\/\/.*/g,'').matchAll(/display-name\s*=\s*"([^"]+)";\s*bindings\s*=\s*<([\s\S]*?)>;/g)]
+  .map(m=>({name:m[1],keys:m[2].split('&').slice(1).map(bind)}));
+const L=n=>LAYERS.findIndex(l=>l.name===n);
+const BASE=LAYERS[0].keys;
+const isLeft=p=>p<5||(p>9&&p<15)||(p>19&&p<26)||(p>31&&p<35);
+const thumbFor=l=>BASE.findIndex(k=>k.layer===l);
+const THUMB={32:'left outer thumb',33:'left middle thumb',34:'left inner thumb',35:'right inner thumb',36:'right middle thumb',37:'right outer thumb'};
+const color=l=>({Num:'num',Sym:'sym',Nav:'nav'}[LAYERS[l].name]||'base');
+
+/* Where an id lives: {layer,pos,mods}. ids: a character, a browser key name, "C-x" or "S-ArrowUp". */
+function on(l,id){
+  const ks=LAYERS[l].keys,p=ks.findIndex(k=>k.id===id);
+  if(p>=0)return{layer:l,pos:p,mods:[]};
+  let m,bare,mod;
+  if(l===0&&/^[A-Z]$/.test(id)){bare=id.toLowerCase();mod='Shift'}
+  else if(m=id.match(/^([CS])-(.+)$/)){bare=m[2];mod=m[1]==='C'?'Ctrl':'Shift'}
+  else return null;
+  const q=ks.findIndex(k=>k.id===bare);
+  if(q<0)return null;
+  const h=ks.findIndex((k,i)=>k.mod===mod&&isLeft(i)!==isLeft(q));
+  return h<0?null:{layer:l,pos:q,mods:[h]};
+}
+function find(id,prefer=[]){
+  for(const l of [...prefer,0,L('Sym'),L('Num'),L('Nav')]){const r=l>=0&&on(l,id);if(r)return r}
+  return null;
+}
+
+/* ---------- Lessons ---------- */
+const WORDS='the and you that was for are with his they this have from one had word but not what all were when your can said there use each which she how their will other about out many then them these some her would make like him into time has look two more write see number way could people than first water been call who now find long down day did get come made may part over new sound take only little work know place year live back give most very after thing our just name good sentence man think say great where help through much before line right too mean old any same tell boy follow came want show also around form three small set put end does another well large must big even such because turn here why ask went men read need land different home move try kind hand picture again change off play spell air away animal house point page letter mother answer found study still learn should world'.split(' ');
+const NAMES='Paris Nora Kim Oslo Linux Mars Friday June Bob Hugo Zoe Lima'.split(' ');
+const SYMS='() [] {} <> != == => -> <= >= && || :: += -= *= "" `` ~/ \\ | & ^ % $ # @ ! ? _ - = + * : (" ") [" "] {( )} $_ #! ?: %> <% ~= !( )[ @_ ($ $)'.split(' ');
+const CODE=['if (x[3] >= 47) {','return a + b * 2;','const max = 1024;','for (i = 0; i < 10; i++) {','print("total: " + sum);','user_id = data["id"];','let ok = a && !b || c;','cd ~/work && ls -la','path = "C:\\temp\\log_7.txt";','echo "$HOME" | grep 42','#define SIZE 256','x = (y % 60) / 5;','email = "me@site.org"','items.map(n => n * 1.5)','git commit -m "fix #381"','if (a != null) return `${a}`;','&kp { tap-ms = <200>; };','mask ^= 0x1F & ~flags;'];
+const NAVS=['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown','C-z','C-x','C-c','C-v','C-y','S-ArrowRight','S-ArrowLeft','C-ArrowRight','C-ArrowLeft','S-End','S-Home'];
+const NAVTXT={ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',PageUp:'PgUp',PageDown:'PgDn','C-z':'Undo','C-x':'Cut','C-c':'Copy','C-v':'Paste','C-y':'Redo'};
+const show=id=>id===' '?'Space':NAVTXT[id]||id.replace(/^S-/,'Shift ').replace(/^C-/,'Ctrl ').replace(/Arrow\w+/,a=>NAVTXT[a]);
+const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+let stats={},runs={};
+try{stats=JSON.parse(localStorage.totemStats||'{}');runs=JSON.parse(localStorage.totemRuns||'{}')}catch{}
+const save=()=>{try{localStorage.totemStats=JSON.stringify(stats);localStorage.totemRuns=JSON.stringify(runs)}catch{}};
+const weakness=id=>{const s=stats[id];return s&&s[0]>2?s[1]/s[0]:0};
+/* Half the time, prefer the candidate with the most weak keys in it */
+const lean=gen=>{const c=[gen(),gen(),gen(),gen()];if(rnd(2))return c[0];const v=t=>(Array.isArray(t)?t:[...t]).reduce((n,i)=>n+weakness(i),0);return c.sort((a,b)=>v(b)-v(a))[0]};
+const many=(n,gen)=>Array.from({length:n},()=>lean(gen));
+const word=()=>{const r=rnd(12);let w=r===0?pick(NAMES):pick(WORDS);if(r===1)w+=',';if(r===2)w+='.';if(r===3)w+="'s";if(r===4)w+=';';return w};
+const num=()=>pick([()=>''+rnd(1000),()=>rnd(90)+10+'.'+rnd(10)+rnd(10),()=>{const a=rnd(60),b=rnd(40);return a+'+'+b+'='+(a+b)},()=>{const a=rnd(12),b=rnd(12);return a+'*'+b+'='+a*b},()=>'2026/'+(rnd(12)+1)+'/'+(rnd(28)+1),()=>'-'+rnd(500),()=>rnd(9)+1+','+(100+rnd(900)),()=>rnd(90)+10+'-'+rnd(10)])();
+const LESSONS=[
+  {key:'base',name:'Base',make:()=>many(26,word).join(' ')},
+  {key:'num',name:'Num',prefer:'Num',make:()=>many(20,num).join(' ')},
+  {key:'sym',name:'Sym',prefer:'Sym',make:()=>many(30,()=>pick(SYMS)).join(' ')},
+  {key:'nav',name:'Nav',prefer:'Nav',make:()=>many(36,()=>[pick(NAVS)]).flat()},
+  {key:'mix',name:'Mixed',prefer:'Sym',make:()=>[...CODE].sort(()=>Math.random()-.5).slice(0,6).join('\n')},
+  {key:'own',name:'Your text',prefer:'Sym',make:()=>own}];
+let own='',lesson=LESSONS[0];
+
+/* ---------- Run ---------- */
+let items=[],at=0,missed=false,good=0,ms=0,last=0,over=false,view=-1,blind=false,peek=false,dropped=0;
+function load(){
+  const src=lesson.make();
+  dropped=0;items=[];
+  let prev=0;
+  for(const c of Array.isArray(src)?src:[...src]){
+    const id=c==='\n'?'Enter':c;
+    /* Stay on the layer already held if it has the key; Space and Enter are taps on Base */
+    const pref=id===' '||id==='Enter'?[0]:[...(prev?[prev]:[]),0,L(lesson.prefer)];
+    const where=find(id,pref);
+    if(!where){dropped++;continue}
+    prev=where.layer;
+    items.push({id,where,chip:Array.isArray(src)});
+  }
+  at=good=ms=last=0;missed=over=peek=false;
+  $('txt').replaceChildren(...items.flatMap(it=>{
+    const s=document.createElement('span');it.el=s;
+    s.textContent=it.chip?show(it.id):it.id==='Enter'?'↵':it.id;
+    s.className='L-'+color(it.where.layer)+(it.chip?' chip':'');
+    return it.id==='Enter'&&!it.chip?[s,document.createElement('br')]:[s];
+  }));
+  say(!items.length?'Paste some text above, then choose "Practise this text".':dropped?dropped+' characters skipped: they are not on your layers.':'');
+  draw();
+}
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+function finish(){
+  over=true;
+  const a=Math.round(good/items.length*100),w=wpm();
+  runs[lesson.key]=a;save();
+  say(`Finished: ${a}% right first time${w?', '+w+' wpm':''}. ${a>=95?'Ready for the next lesson.':'Aim for 95% before moving on; slow down if needed.'} Press Enter for new text.`);
+}
+const wpm=()=>ms>3000?Math.round(at/5/(ms/60000)):0;
+
+function idOf(e){
+  if(e.key.length===1)return e.ctrlKey?'C-'+e.key.toLowerCase():e.key;
+  return(e.ctrlKey?'C-':e.shiftKey?'S-':'')+e.key;
+}
+/* Modifier events: which home-row key that is, by side */
+const MODPOS={ShiftLeft:13,ControlLeft:12,AltLeft:11,MetaLeft:10,ShiftRight:16,ControlRight:17,AltRight:18,MetaRight:19};
+const held={};
+$('type').addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  if(e.code in MODPOS&&/^(Shift|Control|Alt|Meta|AltGraph)$/.test(e.key)){
+    if(e.key==='Alt')e.preventDefault();
+    /* Symbols send a very short Shift of their own; only show real holds */
+    if(!held[e.code])held[e.code]=setTimeout(()=>mark(MODPOS[e.code],'down'),130);
+    return;
+  }
+  const id=idOf(e);
+  if(id==='Escape'){$('type').blur();return}
+  if(e.key==='Dead'){e.preventDefault();say('Windows is using a layout with dead keys. Switch to plain US.',true);return}
+  const got=find(id,items[at]?[items[at].where.layer]:[]);
+  if(!got)return;               /* browser shortcuts and F-keys pass through */
+  e.preventDefault();
+  if(e.repeat)return;
+  if(over){if(id==='Enter')load();return}
+  if(!items.length)return;
+  const now=performance.now();
+  if(last)ms+=Math.min(now-last,4000);
+  last=now;
+  const it=items[at];
+  if(id===it.id){
+    flash(it.where.pos,'ok');
+    const s=stats[id]||(stats[id]=[0,0]);s[0]++;if(missed)s[1]++;else good++;
+    it.el.classList.add('done');if(missed)it.el.classList.add('miss');
+    at++;missed=peek=false;say('');
+    if(at===items.length)finish();else if(at%10===0)save();
+  }else{
+    flash(got.pos,'no');
+    const thumb=it.where.layer?thumbFor(it.where.layer):-1;
+    if(id==='Backspace'&&BASE[thumb]?.id!=='Backspace'){say('No need to delete: just type the right key.');return}
+    missed=peek=true;
+    const hold=[thumb,...it.where.mods].find(p=>p>=0&&BASE[p].id===id);
+    say(hold!==undefined?`${BASE[hold].label} came out as a tap. Hold it a little longer before the next key.`
+      :it.id.toLowerCase()===id?'Shift was not active yet. Pause briefly, then hold it a little longer.'
+      :`That was ${show(id)}${got.layer!==it.where.layer?' on '+LAYERS[got.layer].name:''}. Wanted ${show(it.id)}${it.where.layer!==got.layer?' on '+LAYERS[it.where.layer].name:''}.`,true);
+  }
+  draw();
+});
+document.addEventListener('keyup',e=>{if(held[e.code]){clearTimeout(held[e.code]);delete held[e.code];unmark(MODPOS[e.code],'down')}});
+$('type').addEventListener('focus',()=>$('type').classList.remove('off'));
+$('type').addEventListener('blur',()=>{$('type').classList.add('off');last=0;for(const c in held){clearTimeout(held[c]);delete held[c];unmark(MODPOS[c],'down')}});
+
+/* ---------- Keyboard drawing ---------- */
+/* x y rotation rx ry, from config/boards/shields/totem/totem.dtsi */
+const G=[[77,151,-10,130,201],[196,60,-4,249,110],[317,0],[423,49],[529,65],[868,65],[974,49],[1080,0],[1200,60,4,1253,110],[1319,152,10,1372,202],[95,250,-10,147,300],[203,160,-4,256,210],[317,100],[423,149],[529,165],[868,166],[974,149],[1080,100],[1193,160,4,1246,210],[1302,250,10,1355,300],[0,323,-10,52,373],[112,348,-10,165,398],[210,260,-4,263,310],[317,200],[423,249],[529,265],[868,266],[974,249],[1080,200],[1186,260,4,1239,310],[1285,349,10,1338,399],[1397,323,10,1450,373],[393,371],[511,387,15,563,437],[619,432,30,672,482],[778,432,-30,831,482],[886,387,-15,939,437],[1003,371]];
+const NS='http://www.w3.org/2000/svg';
+const el=(n,a,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;return e};
+const caps=G.map(([x,y,r=0,rx=0,ry=0])=>{
+  const g=el('g',{class:'k',transform:`rotate(${r} ${rx} ${ry})`});
+  g.append(el('rect',{x:x+4,y:y+4,width:97,height:92,rx:12}),el('text',{x:x+52,y:y+50}),el('text',{class:'s',x:x+52,y:y+76}));
+  $('kb').append(g);return g;
+});
+const mark=(p,c)=>caps[p].classList.add(c),unmark=(p,c)=>caps[p].classList.remove(c);
+const timers={};
+function flash(p,c){clearTimeout(timers[p]);unmark(p,'ok');unmark(p,'no');mark(p,c);timers[p]=setTimeout(()=>unmark(p,c),c==='ok'?160:450)}
+function draw(){
+  const it=over?null:items[at],w=it&&it.where,l=view>=0?view:w?w.layer:0;
+  const thumb=l?thumbFor(l):-1,live=w&&w.layer===l;
+  $('kb').style.setProperty('--lc',`var(--c-${color(l)})`);
+  caps.forEach((g,i)=>{
+    const k=LAYERS[l].keys[i],hold=i===thumb,[,a,b]=g.children;
+    const label=hold?'hold':k.label,sub=hold?BASE[i].label:k.sub||(k.layer!==undefined?LAYERS[k.layer].name:'');
+    a.textContent=label;b.textContent=sub;
+    a.setAttribute('font-size',label.length<2?40:label.length<6?26:label.length<8?20:17);
+    a.setAttribute('y',G[i][1]+(sub?40:50));
+    g.classList.toggle('empty',!label);
+    g.classList.toggle('hold',hold||!!(live&&w.mods.includes(i)));
+    g.classList.toggle('tgt',!!(live&&w.pos===i));
+  });
+  $('kb').classList.toggle('blind',blind&&!peek&&view<0);
+  const how=$('how');how.replaceChildren();
+  const add=(t,b)=>{const e=document.createElement(b?'b':'span');e.textContent=t;if(b)e.style.color=`var(--c-${color(l)})`;how.append(e)};
+  if(view>=0||!w){
+    add(LAYERS[l].name,1);
+    add(thumb>=0?`: hold ${BASE[thumb].label} (${THUMB[thumb]}).`:LAYERS[l].name==='Game'?': hold Esc and tap G to switch it on or off.':': no thumb held.');
+  }else if(blind&&!peek){add(LAYERS[l].name,1);add(': keys hidden.')}
+  else{
+    add(LAYERS[l].name,1);add(': ');
+    if(thumb>=0)add(`hold ${BASE[thumb].label} (${THUMB[thumb]}), `);
+    if(w.mods.length)add(`hold ${BASE[w.mods[0]].label} for ${LAYERS[l].keys[w.mods[0]].mod}, `);
+    add(w.layer||w.mods.length?'then press ':'press ');
+    const k=LAYERS[l].keys[w.pos];
+    add(k.label,1);
+    if(w.layer&&BASE[w.pos].label&&w.pos<32)add(` (where ${BASE[w.pos].label} is on Base)`);
+    add('.');
+  }
+  items.forEach((x,i)=>x.el.classList.toggle('now',i===at&&!over));
+  $('wpm').textContent=lesson.key==='nav'?'–':wpm()?wpm()+' wpm':'–';
+  $('acc').textContent=at?Math.round(good/at*100)+'%':'–';
+  $('prog').textContent=at+' / '+items.length;
+  const weak=Object.keys(stats).filter(i=>weakness(i)>0).sort((a,b)=>weakness(b)-weakness(a)).slice(0,6);
+  $('weak').replaceChildren(weak.length?'Weakest keys: ':'',...weak.map(i=>{const s=document.createElement('span'),b=document.createElement('b');b.textContent=show(i);s.append(b,Math.round(weakness(i)*100)+'% missed');return s}));
+  [...$('lessons').children].forEach((b,i)=>{const x=LESSONS[i];b.setAttribute('aria-pressed',x===lesson);b.lastChild.textContent=runs[x.key]===undefined?'':runs[x.key]+'%'});
+  [...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',i-1===view));
+}
+const button=(t,f)=>{const b=document.createElement('button');b.append(t,document.createElement('small'));b.onclick=f;return b};
+$('lessons').append(...LESSONS.map(x=>button(x.name,()=>{lesson=x;view=-1;$('own').classList.toggle('show',x.key==='own');load();x.key==='own'&&!own?$('ownText').focus():$('type').focus()})));
+$('tabs').append(button('Follow text',()=>{view=-1;draw();$('type').focus()}),...LAYERS.map((l,i)=>button(l.name,()=>{view=i;draw()})));
+$('next').onclick=()=>{load();$('type').focus()};
+$('blind').onclick=()=>{blind=!blind;$('blind').setAttribute('aria-pressed',blind);draw();$('type').focus()};
+$('reset').onclick=()=>{if(confirm('Clear saved accuracy and weakest keys?')){stats={};runs={};save();draw()}};
+$('ownGo').onclick=()=>{own=$('ownText').value.replace(/\r/g,'').replace(/\t/g,'  ').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').trim();load();$('type').focus()};
+load();$('type').classList.add('off');$('type').focus();
+</script>
+</body>
+</html>
