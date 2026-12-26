@@ -148,7 +148,7 @@
             display-name = "Sys";
             bindings = <
             &studio_unlock  &kp F22  &kp F23  &kp F24  &none     &bt BT_SEL 0  &bt BT_SEL 1  &bt BT_SEL 2  &bt BT_SEL 3  &bt BT_SEL 4
-            &none           &none    &none    &none    &tog 1    &kp C_MUTE    &kp C_PREV    &kp C_VOL_DN  &kp C_VOL_UP  &kp C_NEXT
+            &none           &none    &none    &none    &tog 1    &kp C_PREV    &kp C_NEXT    &kp C_VOL_DN  &kp C_VOL_UP  &kp C_MUTE
 &bootloader &none           &none    &none    &none    &none     &out OUT_TOG  &kp C_BRI_DN  &kp C_BRI_UP  &none         &bt BT_CLR    &bootloader
                                      &trans   &none    &none     &kp C_PP      &none         &none
             >;
